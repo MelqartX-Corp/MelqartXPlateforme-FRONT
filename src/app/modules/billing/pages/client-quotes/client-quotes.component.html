@@ -282,10 +282,10 @@
             <div class="lg:text-right bg-secondary/20 dark:bg-secondary/10 px-5 py-3 rounded-2xl border border-border/50">
               <span class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Montant Total TTC</span>
               <div class="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
-                {{ q.totalTtc | number:'1.3-3' }} <span class="text-sm font-extrabold text-primary">TND</span>
+                {{ q.totalTtc | number:'1.3-3' }} <span class="text-sm font-extrabold text-primary">{{ q.currency || 'TND' }}</span>
               </div>
               <div class="text-[11px] text-muted-foreground font-medium">
-                HT : {{ q.subtotalHt | number:'1.3-3' }} TND • TVA 19% : {{ q.totalTax | number:'1.3-3' }} TND
+                HT : {{ q.subtotalHt | number:'1.3-3' }} {{ q.currency || 'TND' }} • TVA : {{ q.totalTax | number:'1.3-3' }} {{ q.currency || 'TND' }}
               </div>
             </div>
           </div>
@@ -299,7 +299,7 @@
                 <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                 </svg>
-                Échéancier Financier &amp; Jalons de Fabrication (50% / 50%)
+                Échéancier Financier &amp; Jalons de Fabrication ({{ q.tranche1Percent }} % / {{ q.tranche2Percent }} %)
               </span>
               <span class="text-[11px] text-muted-foreground">Conformité standard MelqartX Corp</span>
             </div>
@@ -314,7 +314,7 @@
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white font-black text-xs flex items-center justify-center shadow-xs">1</span>
-                    <span class="font-bold text-xs text-foreground">Tranche 1 (50% Acompte)</span>
+                    <span class="font-bold text-xs text-foreground">Tranche 1 ({{ q.tranche1Percent }} % Acompte)</span>
                   </div>
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                     {{ q.status === 'ACCEPTED' ? 'Contrat Validé' : 'À la Signature' }}
@@ -322,7 +322,7 @@
                 </div>
                 <div class="flex items-baseline justify-between pt-1">
                   <span class="text-xs text-muted-foreground">Condition de lancement :</span>
-                  <span class="font-black text-base text-emerald-600 dark:text-emerald-400">{{ q.tranche1Amount | number:'1.3-3' }} TND</span>
+                  <span class="font-black text-base text-emerald-600 dark:text-emerald-400">{{ q.tranche1Amount | number:'1.3-3' }} {{ q.currency || 'TND' }}</span>
                 </div>
                 <p class="text-[10px] text-muted-foreground leading-tight">Déclenche l'approvisionnement des composants et le lancement de production PCB/PCBA.</p>
               </div>
@@ -332,7 +332,7 @@
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="w-6 h-6 rounded-lg bg-primary text-white font-black text-xs flex items-center justify-center shadow-xs">2</span>
-                    <span class="font-bold text-xs text-foreground">Tranche 2 (50% Solde)</span>
+                    <span class="font-bold text-xs text-foreground">Tranche 2 ({{ q.tranche2Percent }} % Solde)</span>
                   </div>
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
                     Avant Expédition
@@ -340,7 +340,7 @@
                 </div>
                 <div class="flex items-baseline justify-between pt-1">
                   <span class="text-xs text-muted-foreground">Condition de livraison :</span>
-                  <span class="font-black text-base text-primary">{{ q.tranche2Amount | number:'1.3-3' }} TND</span>
+                  <span class="font-black text-base text-primary">{{ q.tranche2Amount | number:'1.3-3' }} {{ q.currency || 'TND' }}</span>
                 </div>
                 <p class="text-[10px] text-muted-foreground leading-tight">Règlement final après tests de validation électrique et contrôle qualité des cartes.</p>
               </div>
@@ -378,9 +378,9 @@
                       <p *ngIf="l.description" class="text-[11px] text-muted-foreground mt-0.5">{{ l.description }}</p>
                     </td>
                     <td class="p-3 font-mono text-foreground">{{ l.quantity }} {{ l.unit || 'u' }}</td>
-                    <td class="p-3 font-mono text-foreground">{{ l.unitPrice | number:'1.3-3' }} TND</td>
-                    <td class="p-3 font-mono text-foreground">{{ l.subtotalHt | number:'1.3-3' }} TND</td>
-                    <td class="p-3 pr-4 text-right font-mono font-bold text-primary">{{ l.totalTtc | number:'1.3-3' }} TND</td>
+                    <td class="p-3 font-mono text-foreground">{{ l.unitPrice | number:'1.3-3' }} {{ q.currency || 'TND' }}</td>
+                    <td class="p-3 font-mono text-foreground">{{ l.subtotalHt | number:'1.3-3' }} {{ q.currency || 'TND' }}</td>
+                    <td class="p-3 pr-4 text-right font-mono font-bold text-primary">{{ l.totalTtc | number:'1.3-3' }} {{ q.currency || 'TND' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -509,11 +509,11 @@
             </div>
             <div class="flex justify-between items-center text-gray-600 dark:text-gray-300">
               <span class="font-medium">Montant Total TTC :</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ selectedQuoteForSign.totalTtc | number:'1.3-3' }} TND</span>
+              <span class="font-bold text-gray-900 dark:text-white">{{ selectedQuoteForSign.totalTtc | number:'1.3-3' }} {{ selectedQuoteForSign.currency || 'TND' }}</span>
             </div>
             <div class="flex justify-between items-center text-emerald-700 dark:text-emerald-400 font-bold border-t border-gray-200 dark:border-gray-700 pt-2">
-              <span>Tranche 1 (Acompte 50%) à régler après signature :</span>
-              <span class="text-sm font-black">{{ selectedQuoteForSign.tranche1Amount | number:'1.3-3' }} TND</span>
+              <span>Tranche 1 (Acompte {{ selectedQuoteForSign.tranche1Percent }} %) à régler après signature :</span>
+              <span class="text-sm font-black">{{ selectedQuoteForSign.tranche1Amount | number:'1.3-3' }} {{ selectedQuoteForSign.currency || 'TND' }}</span>
             </div>
           </div>
 

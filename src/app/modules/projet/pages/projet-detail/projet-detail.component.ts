@@ -2318,6 +2318,17 @@ export class ProjetDetailComponent implements OnInit, OnDestroy, AfterViewChecke
     return this.projectInvoices.some(i => i.type === 'BALANCE');
   }
 
+  /**
+   * Montant du solde (tranche 2) du contrat : celui du plan de facturation,
+   * puisque l'acompte n'est plus forcément de 50 %.
+   */
+  soldeContrat(): number {
+    const c = this.projectContract;
+    if (!c) return 0;
+    const plan = c.billingPlan?.[1]?.amount;
+    return plan != null ? plan : (c.totalTtc || 0) * 0.5;
+  }
+
   get isTranche2Paid(): boolean {
     if (this.projet?.statut === 'COMPLETED' || this.projectContract?.status === 'COMPLETED') return true;
     const item2 = this.projectContract?.billingPlan?.find(b => b.sequence === 2);

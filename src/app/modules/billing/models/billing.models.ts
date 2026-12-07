@@ -65,6 +65,9 @@ export interface Quote {
   projectName?: string;
   userId: string;
   currency: string;
+  /** TND pour 1 unité de `currency`, figé à la création (absent en TND). */
+  exchangeRate?: number;
+  validityDays?: number;
   lines: QuoteLine[];
   subtotalHt: number;
   totalTax: number;
@@ -214,10 +217,34 @@ export interface CreateQuoteRequest {
   projectId: string;
   projectName?: string;
   userId: string;
+  /** Ancienne forme à une ligne — ignorée quand `lines` est renseigné. */
+  serviceId?: string;
+  quantity?: number;
+  description?: string;
+  /** Une ligne par prestation du catalogue. */
+  lines?: CreateQuoteLine[];
+  /** TND (défaut), EUR ou USD. */
+  currency?: string;
+  /** Combien de TND vaut 1 unité de la devise — obligatoire hors TND. */
+  exchangeRate?: number;
+  /** Acompte en % du TTC (défaut 50). */
+  depositPercent?: number;
+  /** Validité du devis après envoi, en jours (défaut 30). */
+  validityDays?: number;
+}
+
+export interface CreateQuoteLine {
   serviceId: string;
   quantity: number;
   description?: string;
+  /** Prix unitaire HT dans la devise du devis ; vide = prix catalogue converti. */
+  unitPrice?: number | null;
+  /** TVA en % ; vide = taux du catalogue. */
+  taxRate?: number | null;
 }
+
+/** Devises proposées au chef de projet pour un devis manuel. */
+export const QUOTE_CURRENCIES = ['TND', 'EUR', 'USD'] as const;
 
 // ═══════════════════════════════════════════════════════════
 //  Devis instantané — Prototype & Production

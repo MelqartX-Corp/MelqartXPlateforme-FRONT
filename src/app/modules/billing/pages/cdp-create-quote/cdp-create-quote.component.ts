@@ -3,8 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { BillingService } from '../../services/billing.service';
-import { ServiceCatalog, CreateQuoteRequest } from '../../models/billing.models';
+import { ServiceCatalog, CreateQuoteRequest, QUOTE_CURRENCIES } from '../../models/billing.models';
 import { ProjetService } from '../../../projet/services/projet.service';
+
+/** Une ligne en cours de saisie. Les prix vides suivent le catalogue. */
+interface LigneDevis {
+  serviceId: string;
+  quantity: number;
+  description: string;
+  unitPrice: number | null;
+  taxRate: number | null;
+}
 
 @Component({
   selector: 'app-cdp-create-quote',
@@ -18,6 +27,10 @@ export class CdpCreateQuoteComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
+  readonly currencies = QUOTE_CURRENCIES;
+  /** Les prix du catalogue sont tenus dans cette devise. */
+  readonly baseCurrency = 'TND';
+
   projectId = '';
   projectName = '';
   userId = '';
@@ -27,85 +40,151 @@ export class CdpCreateQuoteComponent implements OnInit {
   errorMessage = '';
 
   services: ServiceCatalog[] = [];
-  selectedService?: ServiceCatalog;
 
-  req: CreateQuoteRequest = {
-    projectId: '',
-    projectName: '',
-    userId: '',
-    serviceId: '',
-    quantity: 1,
-    description: ''
-  };
-
-  subtotalHt = 0;
-  taxAmount = 0;
-  totalTtc = 0;
-  tranche1 = 0;
-  tranche2 = 0;
+  currency = 'TND';
+  exchangeRate: number | null = null;
+  depositPercent = 50;
+  validityDays = 30;
+  lignes: LigneDevis[] = [this.nouvelleLigne()];
 
   ngOnInit() {
     this.projectId = this.route.snapshot.paramMap.get('projectId') || '';
     this.userId = this.route.snapshot.queryParamMap.get('userId') || '';
-    const pName = this.route.snapshot.queryParamMap.get('projectName') || '';
-    this.projectName = pName;
-    this.req.projectName = pName;
-    this.req.projectId = this.projectId;
-    this.req.userId = this.userId;
+    this.projectName = this.route.snapshot.queryParamMap.get('projectName') || '';
 
     if (!this.projectName && this.projectId) {
       this.projetSvc.getProjet(this.projectId).subscribe({
-        next: (p) => {
-          if (p?.nom) {
-            this.projectName = p.nom;
-            this.req.projectName = p.nom;
-          }
-        }
+        next: (p) => { if (p?.nom) this.projectName = p.nom; }
       });
     }
 
     this.billingSvc.getServices().subscribe({
       next: (data) => {
-        this.services = data;
+        this.services = data.filter(s => s.active !== false);
         this.loading = false;
       },
       error: () => {
         this.loading = false;
+        this.errorMessage = 'Impossible de charger le catalogue des prestations.';
       }
     });
   }
 
-  onServiceChange() {
-    this.selectedService = this.services.find(s => s.id === this.req.serviceId);
-    this.recalculate();
+  // ── Lignes ──
+
+  private nouvelleLigne(): LigneDevis {
+    return { serviceId: '', quantity: 1, description: '', unitPrice: null, taxRate: null };
   }
 
-  recalculate() {
-    if (!this.selectedService || !this.selectedService.currentPrice) return;
-    const unitPrice = this.selectedService.currentPrice.unitPrice || 0;
-    const taxRate = this.selectedService.currentPrice.taxRate || 19;
-    const qty = this.req.quantity || 0;
+  ajouterLigne() { this.lignes.push(this.nouvelleLigne()); }
 
-    this.subtotalHt = qty * unitPrice;
-    this.taxAmount = this.subtotalHt * (taxRate / 100);
-    this.totalTtc = this.subtotalHt + this.taxAmount;
-    this.tranche1 = this.totalTtc * 0.5;
-    this.tranche2 = this.totalTtc - this.tranche1;
+  supprimerLigne(i: number) {
+    if (this.lignes.length > 1) this.lignes.splice(i, 1);
   }
+
+  service(l: LigneDevis): ServiceCatalog | undefined {
+    return this.services.find(s => s.id === l.serviceId);
+  }
+
+  /** Changer de prestation remet le prix et la TVA sur ceux du catalogue. */
+  onServiceChange(l: LigneDevis) {
+    l.unitPrice = null;
+    l.taxRate = null;
+  }
+
+  // ── Devise ──
+
+  get isForeign(): boolean { return this.currency !== this.baseCurrency; }
+
+  get rateOk(): boolean {
+    return !this.isForeign || (this.exchangeRate != null && this.exchangeRate > 0);
+  }
+
+  onCurrencyChange() {
+    if (!this.isForeign) this.exchangeRate = null;
+  }
+
+  /** Prix du catalogue (en TND), converti dans la devise du devis. */
+  catalogPrice(l: LigneDevis): number | null {
+    const tnd = this.service(l)?.currentPrice?.unitPrice;
+    if (tnd == null) return null;
+    if (!this.isForeign) return tnd;
+    if (!this.rateOk) return null;
+    return this.round3(tnd / (this.exchangeRate as number));
+  }
+
+  catalogTax(l: LigneDevis): number {
+    return this.service(l)?.currentPrice?.taxRate ?? 19;
+  }
+
+  effectivePrice(l: LigneDevis): number {
+    return l.unitPrice != null && (l.unitPrice as any) !== '' ? +l.unitPrice : (this.catalogPrice(l) ?? 0);
+  }
+
+  effectiveTax(l: LigneDevis): number {
+    return l.taxRate != null && (l.taxRate as any) !== '' ? +l.taxRate : this.catalogTax(l);
+  }
+
+  // ── Montants (aperçu ; le serveur refait le calcul) ──
+
+  lineHt(l: LigneDevis): number { return this.round3((+l.quantity || 0) * this.effectivePrice(l)); }
+  lineTax(l: LigneDevis): number { return this.round3(this.lineHt(l) * this.effectiveTax(l) / 100); }
+
+  get subtotalHt(): number { return this.round3(this.lignes.reduce((t, l) => t + this.lineHt(l), 0)); }
+  get taxAmount(): number { return this.round3(this.lignes.reduce((t, l) => t + this.lineTax(l), 0)); }
+  get totalTtc(): number { return this.round3(this.subtotalHt + this.taxAmount); }
+  get tranche1(): number { return this.round3(this.totalTtc * (this.depositPercent || 0) / 100); }
+  get tranche2(): number { return this.round3(this.totalTtc - this.tranche1); }
+  /** Équivalent en TND, pour se repérer quand le devis est en devise. */
+  get totalTtcBase(): number | null {
+    return this.isForeign && this.rateOk ? this.round3(this.totalTtc * (this.exchangeRate as number)) : null;
+  }
+
+  get canSubmit(): boolean {
+    return !this.submitting
+      && this.rateOk
+      && this.lignes.length > 0
+      && this.lignes.every(l => !!l.serviceId && +l.quantity > 0)
+      && this.depositPercent >= 0 && this.depositPercent <= 100
+      && this.validityDays >= 1
+      && this.totalTtc > 0;
+  }
+
+  private round3(n: number): number { return Math.round(n * 1000) / 1000; }
 
   submitAndSendQuote() {
+    if (!this.canSubmit) return;
     this.submitting = true;
-    this.billingSvc.createQuote(this.req).subscribe({
+    this.errorMessage = '';
+
+    const req: CreateQuoteRequest = {
+      projectId: this.projectId,
+      projectName: this.projectName,
+      userId: this.userId,
+      currency: this.currency,
+      exchangeRate: this.isForeign ? (this.exchangeRate as number) : undefined,
+      depositPercent: this.depositPercent,
+      validityDays: this.validityDays,
+      lines: this.lignes.map(l => ({
+        serviceId: l.serviceId,
+        quantity: +l.quantity,
+        description: l.description?.trim() || undefined,
+        unitPrice: l.unitPrice != null && (l.unitPrice as any) !== '' ? +l.unitPrice : null,
+        taxRate: l.taxRate != null && (l.taxRate as any) !== '' ? +l.taxRate : null,
+      })),
+    };
+
+    this.billingSvc.createQuote(req).subscribe({
       next: (created) => {
         this.billingSvc.sendQuote(created.id).subscribe({
           next: () => {
             this.submitting = false;
-            this.successToast = 'Devis ' + created.quoteNumber + ' créé et transmis au client avec succès !';
+            this.successToast = 'Devis ' + created.quoteNumber + ' créé et transmis au client.';
             setTimeout(() => this.router.navigate(['/validator/quotes']), 1500);
           },
           error: (err) => {
             this.submitting = false;
-            this.errorMessage = 'Devis créé en brouillon, mais erreur lors de la transmission: ' + (err.error?.message || 'Erreur');
+            this.errorMessage = 'Devis créé en brouillon, mais erreur lors de la transmission : ' + (err.error?.message || 'Erreur');
             setTimeout(() => this.router.navigate(['/validator/quotes']), 2000);
           }
         });

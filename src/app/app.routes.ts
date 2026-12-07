@@ -6,7 +6,26 @@ import { guestGuard } from './guards/guest.guard';
 export const routes: Routes = [
 
   // Page vitrine — accessible à tous (connectés ou non)
-  { path: '', pathMatch: 'full', loadComponent: () => import('./pages/features-showcase/features-showcase.component').then(m => m.FeaturesShowcaseComponent) },
+  // Site vitrine multi-pages (accueil, fabrication, capacités, industries, à propos, contact).
+  // N'affecte pas les écrans de la plateforme : les autres adresses continuent plus bas.
+  {
+    path: '',
+    loadComponent: () => import('./pages/site/site-layout.component').then(m => m.SiteLayoutComponent),
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./pages/site/site-accueil.component').then(m => m.SiteAccueilComponent) },
+      { path: 'qui-sommes-nous', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteAboutComponent) },
+      { path: 'expertise', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteExpertiseComponent) },
+      { path: 'fabrication', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteFabricationComponent) },
+      { path: 'industries', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteIndustriesComponent) },
+      { path: 'produits', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteProduitsComponent) },
+      { path: 'ressources', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteRessourcesComponent) },
+      { path: 'contact', loadComponent: () => import('./pages/site/site-pages.component').then(m => m.SiteContactComponent) },
+      { path: 'a-propos', redirectTo: 'qui-sommes-nous', pathMatch: 'full' },
+      { path: 'capacites', redirectTo: 'fabrication', pathMatch: 'full' },
+    ],
+  },
+  // Ancienne page d'accueil, gardée accessible le temps de la transition
+  { path: 'ancienne-accueil', loadComponent: () => import('./pages/features-showcase/features-showcase.component').then(m => m.FeaturesShowcaseComponent) },
   // Ancienne adresse /features : redirige vers l'accueil (liens deja partages)
   { path: 'features', redirectTo: '', pathMatch: 'full' },
   // Politique de confidentialité — publique : Google exige ce lien pour publier l'écran de consentement OAuth

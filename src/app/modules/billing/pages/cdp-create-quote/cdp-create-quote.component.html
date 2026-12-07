@@ -1,95 +1,140 @@
-<div class="p-6 max-w-4xl mx-auto space-y-6">
+<div class="p-6 max-w-5xl mx-auto space-y-6">
   <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
     <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
       <span class="p-2.5 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-xl shadow-sm">📝</span>
       Élaboration du Devis — {{ projectName || 'Projet' }}
     </h1>
     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-      Sélectionnez la prestation (Consulting, Engineering, Testing...) et spécifiez le volume pour calculer le montant et les tranches 50/50.
+      Ajoutez une ligne par prestation, choisissez la devise du client, puis ajustez prix, TVA, acompte et validité si besoin.
     </p>
   </div>
 
-  <!-- Success Toast -->
-  <div *ngIf="successToast" class="p-4 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 rounded-2xl border border-emerald-200 dark:border-emerald-800 flex items-center justify-between shadow-md animate-in fade-in slide-in-from-top-2 duration-300">
-    <div class="flex items-center gap-2.5 font-bold text-sm">
-      <span class="text-base">🚀</span>
-      <span>{{ successToast }}</span>
-    </div>
+  <div *ngIf="successToast" class="p-4 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 rounded-2xl border border-emerald-200 dark:border-emerald-800 font-bold text-sm shadow-md">
+    🚀 {{ successToast }}
   </div>
 
-  <div *ngIf="errorMessage" class="p-4 bg-red-50 text-red-700 rounded-xl border border-red-200">{{ errorMessage }}</div>
+  <div *ngIf="errorMessage" class="p-4 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 rounded-xl border border-red-200 dark:border-red-800 text-sm">{{ errorMessage }}</div>
 
   <div *ngIf="loading" class="text-center py-8 text-gray-500 flex items-center justify-center gap-2">
     <svg class="animate-spin h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
     Chargement des prestations du catalogue...
   </div>
 
-  <div *ngIf="!loading" class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-6">
-    <!-- Service Selection -->
-    <div>
-      <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Prestation à Facturer *</label>
-      <select [(ngModel)]="req.serviceId" (change)="onServiceChange()" class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <option value="" disabled>-- Sélectionnez un service du catalogue --</option>
-        <option *ngFor="let s of services" [value]="s.id">
-          {{ s.name }} ({{ s.code }}) — {{ s.currentPrice?.unitPrice | number:'1.3-3' }} TND / {{ s.defaultUnit }} (TVA {{ s.currentPrice?.taxRate || 19 }}%)
-        </option>
-      </select>
-    </div>
-
-    <!-- Quantity Input with dynamic label -->
-    <div *ngIf="selectedService">
-      <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-        <span *ngIf="selectedService.billingMethod === 'TIME'">⏳ Nombre d'Heures Estimées ({{ selectedService.defaultUnit }}) *</span>
-        <span *ngIf="selectedService.billingMethod === 'QUANTITY'">📦 Quantité de Pièces à Tester / Produire ({{ selectedService.defaultUnit }}) *</span>
-        <span *ngIf="selectedService.billingMethod === 'FIXED'">Forfait Fixe *</span>
-      </label>
-      <div class="relative">
-        <input type="number" min="1" [(ngModel)]="req.quantity" (input)="recalculate()" placeholder="ex: 10" class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm pr-16 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-        <span class="absolute right-4 top-2.5 text-sm text-gray-400 font-medium">{{ selectedService.defaultUnit }}</span>
+  <ng-container *ngIf="!loading">
+    <!-- ── 1. Devise & conditions ── -->
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Devise &amp; conditions</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Devise du devis *</label>
+          <select [(ngModel)]="currency" (change)="onCurrencyChange()" class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <option *ngFor="let c of currencies" [value]="c">{{ c }}</option>
+          </select>
+        </div>
+        <div *ngIf="isForeign">
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Taux : 1 {{ currency }} = ? {{ baseCurrency }} *</label>
+          <input type="number" min="0" step="0.0001" [(ngModel)]="exchangeRate" placeholder="ex : 3.40"
+                 class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                 [class.border-red-400]="!rateOk" />
+          <p class="text-[11px] mt-1" [class.text-red-500]="!rateOk" [class.text-gray-400]="rateOk">Convertit les prix du catalogue (en {{ baseCurrency }}). Figé dans le devis.</p>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Acompte à la signature</label>
+          <div class="relative">
+            <input type="number" min="0" max="100" step="5" [(ngModel)]="depositPercent" class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm pr-10 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <span class="absolute right-4 top-2.5 text-sm text-gray-400">%</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Validité du devis</label>
+          <div class="relative">
+            <input type="number" min="1" max="365" [(ngModel)]="validityDays" class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm pr-14 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <span class="absolute right-4 top-2.5 text-sm text-gray-400">jours</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Description -->
-    <div>
-      <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Description / Détails de la Prestation (Optionnel)</label>
-      <textarea [(ngModel)]="req.description" rows="3" placeholder="Précisez le périmètre des livrables (ex: 20 heures d'étude de faisabilité et schématique)..." class="w-full px-4 py-2.5 border rounded-xl dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+    <!-- ── 2. Lignes ── -->
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Prestations ({{ lignes.length }})</h2>
+        <button type="button" (click)="ajouterLigne()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/40 transition cursor-pointer">+ Ajouter une ligne</button>
+      </div>
+
+      <div *ngFor="let l of lignes; let i = index" class="p-4 rounded-xl border border-gray-100 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30 space-y-3">
+        <div class="flex items-start gap-3">
+          <span class="mt-2.5 w-6 h-6 shrink-0 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">{{ i + 1 }}</span>
+          <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-5">
+              <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Prestation *</label>
+              <select [(ngModel)]="l.serviceId" (change)="onServiceChange(l)" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="" disabled>— Choisir dans le catalogue —</option>
+                <option *ngFor="let s of services" [value]="s.id">{{ s.name }} ({{ s.code }}) — {{ s.currentPrice?.unitPrice | number:'1.3-3' }} {{ baseCurrency }} / {{ s.defaultUnit }}</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Quantité{{ service(l) ? ' (' + service(l)!.defaultUnit + ')' : '' }} *</label>
+              <input type="number" min="0" step="any" [(ngModel)]="l.quantity" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Prix unitaire HT ({{ currency }})</label>
+              <input type="number" min="0" step="0.001" [(ngModel)]="l.unitPrice"
+                     [placeholder]="catalogPrice(l) != null ? (catalogPrice(l) | number:'1.3-3') + ' (catalogue)' : 'catalogue'"
+                     class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">TVA %</label>
+              <input type="number" min="0" max="100" step="1" [(ngModel)]="l.taxRate" [placeholder]="catalogTax(l) + ''"
+                     class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+            <div class="md:col-span-12">
+              <input type="text" [(ngModel)]="l.description" placeholder="Description visible par le client (optionnel) — ex : 20 h d'étude de faisabilité et schématique"
+                     class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            </div>
+          </div>
+          <button type="button" (click)="supprimerLigne(i)" [disabled]="lignes.length === 1" title="Supprimer la ligne"
+                  class="mt-7 p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">✕</button>
+        </div>
+        <div *ngIf="l.serviceId" class="text-right text-xs text-gray-500 dark:text-gray-400 font-mono">
+          HT {{ lineHt(l) | number:'1.3-3' }} {{ currency }} · TVA {{ effectiveTax(l) }} % = {{ lineTax(l) | number:'1.3-3' }} {{ currency }}
+        </div>
+      </div>
     </div>
 
-    <!-- Live Server-Side Simulation Summary -->
-    <div *ngIf="selectedService && req.quantity > 0" class="p-5 bg-gradient-to-br from-blue-50/70 to-indigo-50/70 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-2xl border border-blue-100 dark:border-blue-800/40 space-y-4">
-      <div class="font-bold text-sm text-blue-900 dark:text-blue-200 flex items-center gap-2">
-        <span>📊 Décomposition Financière (Norme TVA 19% + Timbre Fiscal)</span>
-      </div>
+    <!-- ── 3. Récapitulatif ── -->
+    <div class="p-5 bg-gradient-to-br from-blue-50/70 to-indigo-50/70 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-2xl border border-blue-100 dark:border-blue-800/40 space-y-4">
+      <div class="font-bold text-sm text-blue-900 dark:text-blue-200">📊 Récapitulatif en {{ currency }}</div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
         <div class="bg-white/80 dark:bg-gray-800/80 p-3 rounded-xl border border-blue-50 dark:border-gray-700">
           <span class="text-xs text-gray-500 block">Total HT</span>
-          <span class="font-bold text-gray-900 dark:text-white">{{ subtotalHt | number:'1.3-3' }} TND</span>
+          <span class="font-bold text-gray-900 dark:text-white">{{ subtotalHt | number:'1.3-3' }} {{ currency }}</span>
         </div>
         <div class="bg-white/80 dark:bg-gray-800/80 p-3 rounded-xl border border-blue-50 dark:border-gray-700">
-          <span class="text-xs text-gray-500 block">TVA (19%)</span>
-          <span class="font-bold text-gray-900 dark:text-white">{{ taxAmount | number:'1.3-3' }} TND</span>
+          <span class="text-xs text-gray-500 block">TVA</span>
+          <span class="font-bold text-gray-900 dark:text-white">{{ taxAmount | number:'1.3-3' }} {{ currency }}</span>
         </div>
         <div class="bg-white/80 dark:bg-gray-800/80 p-3 rounded-xl border border-blue-50 dark:border-gray-700">
           <span class="text-xs text-gray-500 block">Total TTC</span>
-          <span class="font-bold text-blue-600 dark:text-blue-400">{{ totalTtc | number:'1.3-3' }} TND</span>
+          <span class="font-bold text-blue-600 dark:text-blue-400">{{ totalTtc | number:'1.3-3' }} {{ currency }}</span>
+          <span *ngIf="totalTtcBase != null" class="block text-[11px] text-gray-400">≈ {{ totalTtcBase | number:'1.3-3' }} {{ baseCurrency }}</span>
         </div>
         <div class="bg-white/80 dark:bg-gray-800/80 p-3 rounded-xl border border-blue-50 dark:border-gray-700">
-          <span class="text-xs text-gray-500 block">Acompte 50%</span>
-          <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ tranche1 | number:'1.3-3' }} TND</span>
+          <span class="text-xs text-gray-500 block">Acompte {{ depositPercent }} % · Solde {{ 100 - depositPercent }} %</span>
+          <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ tranche1 | number:'1.3-3' }}</span>
+          <span class="text-gray-400"> / {{ tranche2 | number:'1.3-3' }} {{ currency }}</span>
         </div>
       </div>
+      <p *ngIf="isForeign" class="text-[11px] text-blue-900/70 dark:text-blue-200/70">Facture en {{ currency }} : le timbre fiscal (droit en dinars) ne s'y ajoute pas.</p>
     </div>
 
-    <!-- Action Buttons -->
-    <div class="flex flex-col sm:flex-row justify-end items-center gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-      <button (click)="cancel()" class="w-full sm:w-auto px-5 py-2.5 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 rounded-xl transition">
-        Annuler
-      </button>
-      <button (click)="submitAndSendQuote()" [disabled]="submitting || !req.serviceId || req.quantity <= 0" 
+    <div class="flex flex-col sm:flex-row justify-end items-center gap-3">
+      <button (click)="cancel()" class="w-full sm:w-auto px-5 py-2.5 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 rounded-xl transition cursor-pointer">Annuler</button>
+      <button (click)="submitAndSendQuote()" [disabled]="!canSubmit"
               class="w-full sm:w-auto px-6 py-2.5 text-sm bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer">
         <span *ngIf="submitting" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
         <span>{{ submitting ? 'Transmission...' : 'Créer & Transmettre au Client 🚀' }}</span>
       </button>
     </div>
-  </div>
+  </ng-container>
 </div>

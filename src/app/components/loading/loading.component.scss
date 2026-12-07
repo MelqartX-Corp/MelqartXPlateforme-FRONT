@@ -170,7 +170,7 @@
   height: 68px;
   object-fit: contain;
   animation: iconPulse 2.5s ease-in-out infinite;
-  filter: invert(1) brightness(1.2) drop-shadow(0 0 12px rgba(6, 182, 212, 0.6));
+  filter: invert(1) hue-rotate(180deg) brightness(1.2) drop-shadow(0 0 12px rgba(6, 182, 212, 0.6));
 }
 
 @keyframes spinRing {
